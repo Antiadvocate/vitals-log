@@ -75,7 +75,6 @@ dialog .frame{overflow:auto;overscroll-behavior:contain;max-height:calc(95dvh - 
 dialog .detail img{width:auto;max-height:none;margin:auto}
 dialog button{background:none;border:0;padding:12px 20px;font-weight:650}
 .who small{margin-left:auto;color:var(--mute)}
-#out:not(:empty){height:68px}
 details ul{padding-left:18px}
 @media(max-width:410px){h1{font-size:34px}.person span{padding-inline:3px}.opt span{padding:6px}.who strong{font-size:17px}}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
@@ -90,27 +89,47 @@ main:has(.reverse){max-width:1000px}
 .target small,.resultMode{color:var(--acc);font-weight:700;letter-spacing:.09em;text-transform:uppercase;font-size:12px}
 .target h2{margin:2px 0;font-size:clamp(19px,5vw,26px)}
 .target span{font-size:14px}
-.reverse{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;max-width:100%}
+.reverse{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.reverse .view img{aspect-ratio:auto;height:clamp(120px,min(46vw,23svh),315px)}
+.reverse .view svg,.feedback .views svg{width:23px;height:23px;padding:4px;right:4px;bottom:4px}
+@media(min-width:760px){.reverse:has(.choice:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){
+  main:has(.reverse){padding:calc(6px + env(safe-area-inset-top)) 10px calc(16px + env(safe-area-inset-bottom))}
+  .target{gap:12px;padding-bottom:10px}
+  .target img{width:clamp(56px,9svh,80px)}
+  .reverse{gap:7px}
+  .bar{font-size:15px}
+  .dots{margin-bottom:4px}
+  .target h2{font-size:19px}
+}
+#app>.view img{aspect-ratio:auto;height:clamp(230px,40svh,420px)}
+.feedback h2{font-size:30px;margin:0 0 2px;outline:0}
+.hit{color:var(--good)}.miss{color:var(--bad)}
+.feedback h3{font-size:13px;margin:0;padding:7px 14px;font-weight:650;color:var(--mute)}
+.feedback .who{border-bottom:1px solid var(--line)}
+.feedback .card>.view{border-radius:0}
+.feedback .card>.view img{aspect-ratio:auto;height:clamp(170px,29svh,310px)}
+.feedback .views img{height:clamp(115px,22svh,255px);aspect-ratio:auto}
+.feedback p{margin-bottom:10px}
+.resultMode{margin-top:10px}
 .choice{background:var(--card);border-radius:17px;overflow:hidden;border:2px solid var(--line);scroll-margin-block:110px 155px}
 .choice .view{border-radius:0}
-.choice .opt{border:0;border-radius:0;width:100%;align-items:center;justify-content:center;min-height:50px;color:var(--acc)}
-.choice .opt span{padding:10px;font-size:17px}
-#out .foot{z-index:2}
+.choice .opt{border:0;border-radius:0;width:100%;align-items:center;justify-content:center;min-height:44px;color:var(--acc)}
+.choice .opt span{padding:7px;font-size:16px}
 .retry{color:var(--bad);background:var(--card);border:1px solid var(--line);border-radius:12px;font-weight:650;padding:12px;width:100%;margin-bottom:8px}
 .spark{position:fixed;width:8px;height:13px;border-radius:2px;top:-15px;pointer-events:none;z-index:3}
 @media(max-height:520px){.target{position:static}}
 @media(prefers-reduced-motion:no-preference){
-  .modes [aria-pressed=true]:after,.opt.selected,.big{animation:pop .34s ease-out}
+  .modes [aria-pressed=true]:after,.big{animation:pop .34s ease-out}
   .dots i.n{transform-origin:left;animation:fill .45s ease-out}
   .btn,.seg button,.modes button,.choice .opt{transition:background .18s,border-color .18s,transform .14s}
   .btn:active,.modes button:active,.choice .opt:active{transform:scale(.96)}
   .btn:hover svg{transform:translateX(3px);transition:transform .2s}
-  #next,.q,.resultMode{animation:enter .28s ease-out}
+  #next,.q,.resultMode,.feedback,.reverse{animation:enter .28s ease-out}
   @keyframes pop{0%{transform:scale(.75);opacity:.1}70%{transform:scale(1.08)}100%{transform:scale(1)}}
   @keyframes fill{from{transform:scaleX(0)}}
   @keyframes enter{from{transform:translateY(8px);opacity:0}}
 }
-.opt.selected,.choice .opt.selected{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
 .load{height:5px;margin:18px 0;background:var(--line);border-radius:8px;overflow:hidden}
 .load span{display:block;height:100%;background:var(--acc)}
 </style>
@@ -767,7 +786,9 @@ delete save.photos;
 delete save.lastView;
 // Previous versions allowed seven. Keep those scores separate.
 if (!lineupSizes.includes(save.n)) save.n = 6;
-const rounds = 3;
+// Aim for a dozen questions, including one extra angle per lineup.
+const lineupCount = () => Math.max(2, Math.round(10 / (save.n + 1)));
+const questionCount = () => lineupCount() * (save.n + 1);
 // Both former pool settings now use the same roster. Keep the better score.
 for (const mode of ['classic-', 'hard-']) {
   for (const count of [6, 7]) {
@@ -777,7 +798,7 @@ for (const mode of ['classic-', 'hard-']) {
   }
 }
 delete save.extended;
-const bestKey = () => 'full-' + (save.hard ? 'hard-' : 'classic-') + save.n;
+const bestKey = () => 'lineups-v2-' + (save.hard ? 'hard-' : 'classic-') + save.n;
 function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {}
 }
@@ -825,6 +846,7 @@ app.addEventListener('click', event => {
   }
 });
 const frame = dialog.querySelector('.frame');
+dialog.addEventListener('close', () => dialog.querySelector('img').removeAttribute('src'));
 const detail = document.getElementById('detail');
 detail.onclick = () => {
   const enlarged = frame.classList.toggle('detail');
@@ -871,17 +893,17 @@ function home() {
     <button class="btn" id="go">Study lineup ${arrow}</button>
     <p class="mute center" id="stats"></p>
     <details><summary>Photo sources</summary>
-      <p>Portraits and full-foot photos come from wikiFeet X galleries. The game loads photos from this site as you play. External gallery links lead to an adult site (18+). Study photos keep their backgrounds and original color. Quiz photos come from a separate set and are isolated and color balanced. Each person has five quiz photos. The game cycles through all five before repeating one while saved progress is available. Some polish, accessories and other cues can still be visible.</p>
+      <p>Portraits and full-foot photos come from wikiFeet X galleries. The game loads photos from this site as you play. External gallery links lead to an adult site (18+). Study photos keep their backgrounds and original color. Quiz photos come from a separate set. They keep their natural colors, with the surroundings faded to reduce clues. Each person has five quiz photos. The game cycles through all five before repeating one while saved progress is available. Some polish, accessories and other cues can still be visible.</p>
       <ul>${people.map(({name}) => `<li><a target="_blank" rel="noopener noreferrer" href="https://www.wikifeetx.com/${name.replaceAll(' ','_')}">${name}</a></li>`).join('')}</ul>
     </details>`;
   function updateMode() {
     app.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', save.hard === (b.dataset.mode === 'hard')));
     document.getElementById('title').textContent = save.hard ? 'Which feet match?' : 'Whose feet are these?';
     document.getElementById('hint').textContent = save.hard
-      ? 'Study two photos per person. Then pick the matching feet from a new angle.'
-      : 'Study two photos per person. Then match a new angle to the right face.';
+      ? 'Study two photos per person. Match each face to a new angle.'
+      : 'Study two photos per person. Match each new angle to a face.';
     const best = save.best[bestKey()];
-    document.getElementById('stats').textContent = `${rounds} questions · ` + (best ? `Best score: ${best}` : '100 points per match + streak bonuses');
+    document.getElementById('stats').textContent = `${questionCount()} questions · ${lineupCount()} lineups · ` + (best ? `Best score: ${best}` : '100 points per match + streak bonuses');
   }
   app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
     save.hard = b.dataset.mode === 'hard';
@@ -912,80 +934,39 @@ function home() {
   scrollTo(0,0);
 }
 
-// Fit the complete masked subject, including the toes and heel, inside the
-// same canvas at every rotation. Never change the foot's aspect ratio.
+// Keep the original framing, orientation and color. The old outlines are
+// estimates. Give them a generous margin and feather only the surroundings.
 function focusPhoto(img, contour) {
   const canvas = document.createElement('canvas');
-  canvas.width = 1280;
-  canvas.height = 1000;
-  const ctx = canvas.getContext('2d', {willReadFrequently:true});
-  const x=[], y=[];
-  for (let i=0; i<contour.length; i+=2) {
-    x.push(Math.max(0, Math.min(img.naturalWidth, contour[i])));
-    y.push(Math.max(0, Math.min(img.naturalHeight, contour[i+1])));
-  }
-  const w=Math.max(...x)-Math.min(...x), h=Math.max(...y)-Math.min(...y);
-  const angle = (Math.random()-.5)*.24;
-  const c=Math.cos(angle), s=Math.abs(Math.sin(angle));
-  const scale=Math.min(1220/(w*c+h*s),940/(h*c+w*s));
-  ctx.save();
-  ctx.translate(640,500);
-  if (Math.random() < .5) ctx.scale(-1,1);
-  ctx.rotate(angle);
-  ctx.scale(scale,scale);
-  ctx.translate(-Math.min(...x)-w/2,-Math.min(...y)-h/2);
-  // Smooth the sampled contour at the original photo resolution.
-  const n = contour.length;
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  const xs = [], ys = [];
   ctx.beginPath();
-  ctx.moveTo((contour[n-2]+contour[0])/2, (contour[n-1]+contour[1])/2);
-  for (let i=0; i<n; i+=2) {
-    const a=contour[i], b=contour[i+1];
-    ctx.quadraticCurveTo(a,b,(a+contour[(i+2)%n])/2,(b+contour[(i+3)%n])/2);
+  for (let i=0; i<contour.length; i+=2) {
+    const x = contour[i], y = contour[i+1];
+    xs.push(x);
+    ys.push(y);
+    ctx.lineTo(x,y);
   }
-  // Soften the boundary, including the uncertainty around very dark nails.
-  ctx.shadowColor='#000';
-  ctx.shadowBlur=22;
+  ctx.closePath();
+  const span = Math.max(Math.max(...xs)-Math.min(...xs), Math.max(...ys)-Math.min(...ys));
+  // Nested strokes work on iOS without canvas filter support. Everything
+  // within 10% of the estimated outline is fully opaque at source resolution.
+  ctx.lineJoin = 'round';
   ctx.fill();
-  ctx.shadowBlur=0;
-  ctx.globalCompositeOperation='source-in';
+  for (let i=12; i>=0; i--) {
+    ctx.lineWidth = span * (.20 + i*.016);
+    ctx.globalAlpha = 1 / (i+1);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-in';
   ctx.drawImage(img,0,0);
-  ctx.restore();
-  balanceColor(ctx);
-  ctx.globalCompositeOperation='destination-over';
-  ctx.fillStyle='#293937';
-  ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = '#293937';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
   return canvas;
-}
-
-// Estimate midtones only from foreground pixels. Shift the average lighting
-// and color toward a common warm reference while retaining variation and detail.
-function balanceColor(ctx) {
-  const pixels = ctx.getImageData(0,0,ctx.canvas.width,ctx.canvas.height);
-  const d = pixels.data;
-  const hist = Array.from({length:3}, () => new Uint32Array(256));
-  let count=0;
-  for (let i=0; i<d.length; i+=28) {
-    if (d[i+3]<240) continue;
-    for (let c=0;c<3;c++) hist[c][d[i+c]]++;
-    count++;
-  }
-  const offsets = [213,164,140].map((value,c) => {
-    let mid=0, sum=0;
-    while (mid<255 && (sum+=hist[c][mid]) < count/2) mid++;
-    return value-mid;
-  });
-  for (let i=0;i<d.length;i+=4) {
-    if (!d[i+3]) continue;
-    const red=d[i]+offsets[0], green=d[i+1]+offsets[1], blue=d[i+2]+offsets[2];
-    const light=(red+2*green+blue)/4;
-    // Keep color, but taper the effect of unusually saturated polish and props.
-    const chroma = Math.max(red,green,blue)-Math.min(red,green,blue);
-    const weight = Math.min(.65,38/Math.max(1,chroma));
-    d[i]=light+weight*(red-light-43)+43;
-    d[i+1]=light+weight*(green-light+6)-6;
-    d[i+2]=light+weight*(blue-light+30)-30;
-  }
-  ctx.putImageData(pixels,0,0);
 }
 
 const objectURLs = new Set();
@@ -997,11 +978,14 @@ function releaseImages(keep = []) {
   }
 }
 
-// History changes the order only. Draw IDs exclusively from the roster,
-// even if a legacy or stale save contains a photo from a different pool.
-function chooseViews(p) {
-  const {studyIds, quizIds} = people[p];
-  const {studied = [], remaining = [], tested, quizSeen = [tested]} = save.rotations[p] || {};
+function sample(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+// History can change the order but never move a photo between pools.
+function studyPair(p) {
+  const {studyIds} = people[p];
+  const {studied = [], remaining = []} = save.rotations[p] || {};
   const study = [];
   let bag = studyIds.filter(id => remaining.includes(id));
   while (study.length < 2) {
@@ -1011,118 +995,124 @@ function chooseViews(p) {
     study.push(next);
     bag = bag.filter(id => id !== next);
   }
-  // Share one quiz rotation across modes and lineup sizes. Older saves
-  // contribute their last quiz photo to the first cycle.
+  return {studied:shuffle(study), remaining:bag};
+}
+
+// A five-view cycle is shared across modes. At the cycle boundary prefer
+// unused angles in this lineup, then avoid photos revealed during feedback.
+function nextQuiz(p, used, revealed) {
+  const {quizIds} = people[p];
+  const {tested, quizSeen = [tested]} = save.rotations[p] || {};
   let seen = quizIds.filter(id => quizSeen.includes(id) || id === tested);
   if (seen.length === quizIds.length) seen = [];
-  const quiz = sample(quizIds.filter(id => id !== tested && !seen.includes(id)));
-  const history = {studied:study, remaining:bag, tested:quiz, quizSeen:[...seen, quiz]};
-  return {quiz, study, history};
+  let options = quizIds.filter(id => id !== tested && !seen.includes(id));
+  for (const avoid of [revealed, used]) {
+    const fresh = options.filter(id => !avoid.has(id));
+    if (fresh.length) options = fresh;
+  }
+  const id = sample(options);
+  return {tested:id, quizSeen:[...seen,id]};
 }
 
-// Load the same number of photos for everyone before picking a target.
-async function prepareViews(round) {
-  const tasks = [];
-  const selections = new Map();
-  for (const p of round.cast) {
-    const selection = chooseViews(p);
-    selections.set(p, selection);
-    round.study[p] = [];
-    for (const id of [selection.quiz, ...selection.study]) {
-      tasks.push({p, id, quiz:id === selection.quiz});
-    }
-  }
-  const queue = shuffle(tasks);
-  let loaded = 0;
-  async function worker() {
-    while (queue.length && game === round) {
-      const {p,id,quiz} = queue.pop();
-      const response = await fetch(imagePath(id));
-      if (!response.ok) throw new Error('Unable to load photo');
-      let blob = await response.blob();
-      if (game !== round) return;
-
-      // Keep the original color, surroundings and resolution in study and zoom.
-      const original = URL.createObjectURL(blob);
-      const img = new Image();
-      try {
-        img.src = original;
-        await img.decode();
-        if (game !== round) return;
-        if (quiz) {
-          const canvas = focusPhoto(img, framing[id]);
-          blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .96));
-          canvas.width = 0;
-          if (!blob) throw new Error('Unable to render photo');
-        }
-      } finally {
-        URL.revokeObjectURL(original);
-      }
-      if (game !== round) return;
-      const url = URL.createObjectURL(blob);
-      objectURLs.add(url);
-      if (quiz) round.test[p] = url;
-      else round.study[p].push(url);
-      document.getElementById('progress').style.width = ++loaded * 100/tasks.length + '%';
-    }
-  }
-  await Promise.all([worker(), worker(), worker()]);
+const quizPath = id => imagePath(id);
+async function renderQuiz(id, round) {
+  // A six-person Hard lineup can outlast a five-photo rotation. Keep
+  // rendered blobs only for this lineup, even when HTTP caching is off.
+  if (round.cache.has(id)) return round.cache.get(id);
+  const img = new Image();
+  img.src = await quizPath(id);
+  await img.decode();
   if (game !== round) return;
-  // Preparing the lineup shows only the study pair. Keep quiz progress
-  // pending until we know which photos actually appear in the question.
-  round.pendingQuiz = {};
-  for (const [p, {history}] of selections) {
-    const {studied, remaining, tested, quizSeen} = history;
-    save.rotations[p] = {...save.rotations[p], studied, remaining};
-    round.pendingQuiz[p] = {tested, quizSeen};
-    round.study[p] = shuffle(round.study[p]);
-  }
-  persist();
+  const canvas = focusPhoto(img, framing[id]);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .96));
+  canvas.width = 0;
+  if (game !== round) return;
+  if (!blob) throw new Error('Unable to render photo');
+  const url = URL.createObjectURL(blob);
+  round.cache.set(id, url);
+  objectURLs.add(url);
+  return url;
 }
 
-function sample(list) {
-  return list[Math.floor(Math.random() * list.length)];
-}
-
-function start() { beginRound([]); }
-
-async function beginRound(log) {
-  releaseImages(log.map(l => l.image));
-  const round = game = {cast:lineup.slice(), study:{}, test:{}, log};
-  remember();
-  app.innerHTML = `<div class="bar"><button id="quit">Home</button><strong>Round ${log.length+1} of ${rounds}</strong></div>
-    <h2>Preparing your lineup</h2>
-    <div class="load"><span id="progress"></span></div>
-    <p class="mute" role="status">Framing photos and balancing color…</p>`;
+// Load only the current screen. Commit rotations only after the whole batch
+// succeeds. Stop stale work when someone quits or retries on a slow connection.
+async function loadScreen(round, title, jobs, ready, retry) {
+  app.innerHTML = `<div class="bar"><button id="quit">Home</button><strong>Lineup ${round.number} of ${lineupCount()}</strong></div>
+    <h2 role="status">${title}</h2><div class="load"><span id="progress"></span></div>`;
   scrollTo(0,0);
   document.getElementById('quit').onclick = home;
-  try {
-    await prepareViews(round);
-  } catch {
-    if (game !== round) return;
-    game = null;
-    app.querySelector('h2').textContent = 'Couldn’t prepare every photo';
-    app.querySelector('.load').remove();
-    app.querySelector('p').textContent = 'Check your connection and try again.';
-    app.insertAdjacentHTML('beforeend', '<button class="btn" id="retry">Retry</button>');
-    document.getElementById('retry').onclick = () => beginRound(log);
-    return;
+  const progress = document.getElementById('progress');
+  const queue = shuffle(jobs);
+  let loaded = 0, failed = false;
+  async function worker() {
+    while (queue.length && !failed && game === round) {
+      try {
+        await queue.pop()();
+        progress.style.width = ++loaded * 100/jobs.length + '%';
+      } catch { failed = true; }
+    }
   }
-  if (game === round) learn();
+  await Promise.all([worker(),worker(),worker()]);
+  if (game !== round) return;
+  if (!failed) return ready();
+  releaseImages([...round.log.map(l => l.image), ...round.cache.values()]);
+  app.querySelector('h2').textContent = 'Couldn’t load every photo';
+  app.querySelector('.load').remove();
+  app.insertAdjacentHTML('beforeend','<p>Check your connection and try again.</p><button class="btn" id="retry">Retry</button>');
+  document.getElementById('retry').onclick = retry;
+}
+
+function start() { beginRound([],1); }
+
+function questionOrder(cast) {
+  const order = shuffle(cast);
+  const index = Math.floor(Math.random()*cast.length);
+  // Hard shows every option on each question. Place the extra target within
+  // its five-angle window so both scored views are always different.
+  const slots = Array.from({length:cast.length+1}, (_,i) => i)
+    .filter(i => Math.max(index-i+1, i-index) <= 4);
+  order.splice(sample(slots), 0, order[index]);
+  return order;
+}
+
+function beginRound(log, number) {
+  releaseImages(log.map(l => l.image));
+  const cast = lineup.slice();
+  const round = game = {cast, number, log, study:{}, cache:new Map(), used:new Set(), revealed:new Set(),
+    targets:questionOrder(cast)};
+  remember();
+  const jobs = [];
+  for (const p of cast) {
+    const pair = round.study[p] = studyPair(p);
+    for (const id of pair.studied) jobs.push(async () => {
+      const img = new Image();
+      img.src = imagePath(id);
+      await img.decode();
+    });
+  }
+  loadScreen(round, 'Preparing your lineup', jobs, () => {
+    for (const p of cast) save.rotations[p] = {...save.rotations[p], ...round.study[p]};
+    persist();
+    learn();
+  }, () => beginRound(log,number));
 }
 
 function nextLineup() {
-  replaceLineup([...game.cast,...game.log.flatMap(l => l.cast)]);
-  beginRound(game.log);
+  replaceLineup([...game.cast,...game.log.map(l => l.right)]);
+  beginRound(game.log, game.number + (game.targets.length ? 0 : 1));
+}
+
+function studiedViews(p) {
+  return `<div class="views">${game.study[p].studied.map((id,j) => view(imagePath(id),'study view ' + (j+1))).join('')}</div>`;
 }
 
 function learn() {
   app.innerHTML = `<div class="bar"><button id="quit">Home</button>${shuffleButton}</div>
-    <h2>Round ${game.log.length+1} · Study the lineup</h2>
-    <p class="mute">Tap a photo to enlarge it. Quiz photos never appear in study, even in later games.</p>
+    <h2>Lineup ${game.number} of ${lineupCount()} · Study the lineup</h2>
+    <p class="mute">Tap to enlarge. You’ll get ${game.targets.length} questions with one repeat from a different angle.</p>
     ${game.cast.map((p,i) => `<section class="card">
       <div class="who">${portrait(p)}<strong>${people[p].name}</strong><small>${i+1} / ${game.cast.length}</small></div>
-      <div class="views">${game.study[p].map((image,j) => view(image,'study view ' + (j+1))).join('')}</div>
+      ${studiedViews(p)}
     </section>`).join('')}
     <div class="foot"><div><button class="btn" id="ready">Ready to match ${arrow}</button></div></div>`;
   document.getElementById('quit').onclick = home;
@@ -1132,15 +1122,32 @@ function learn() {
 }
 
 function ask() {
-  const right = sample(game.cast);
-  const order = shuffle(game.cast);
-  const total = game.cast.length;
-  const images = game.test;
+  const round = game;
+  const right = round.targets[0];
+  const order = shuffle(round.cast);
+  const images = {}, pending = {};
+  const shown = save.hard ? order : [right];
+  const jobs = shown.map(p => async () => {
+    const rotation = pending[p] = nextQuiz(p, round.used, round.revealed);
+    images[p] = await renderQuiz(rotation.tested, round);
+  });
+  loadScreen(round, 'Loading question ' + (round.log.length + 1), jobs, () => {
+    for (const p of shown) {
+      Object.assign(save.rotations[p], pending[p]);
+      round.used.add(pending[p].tested);
+    }
+    persist();
+    showQuestion(right, order, images);
+  }, ask);
+}
+
+function showQuestion(right, order, images) {
+  const total = order.length;
   const choices = save.hard ? `
     <div class="target">
       ${portrait(right)}
       <div><small>Match the feet</small><h2>${people[right].name}</h2>
-      <span class="mute">Tap any view to zoom</span></div>
+      <span class="mute">Tap a photo to zoom</span></div>
     </div>
     <div class="opts reverse">${order.map((p,index) => {
       const letter = 'ABCDEF'[index];
@@ -1152,33 +1159,51 @@ function ask() {
     ${view(images[right], 'quiz view')}
     <div class="q">Who is it?</div>
     <div class="opts size-${total}">${order.map(p => `<button class="opt">${portrait(p)}<span>${people[p].name}</span></button>`).join('')}</div>`;
-  app.innerHTML = `<div class="bar"><button id="quit">Quit</button><span>Question ${game.log.length + 1} of ${rounds}</span><strong>${save.hard ? 'Hard' : 'Classic'}</strong></div>
-    <div class="dots" aria-hidden="true">${Array.from({length:rounds}, (_, i) => `<i class="${i < game.log.length ? 'saved' : i === game.log.length ? 'n' : ''}"></i>`).join('')}</div>
-    ${choices}
-    <div aria-live="polite" id="out"></div>`;
+  app.innerHTML = `<div class="bar"><button id="quit">Quit</button><span>Question ${game.log.length + 1} of ${questionCount()}</span><strong>${save.hard ? 'Hard' : 'Classic'}</strong></div>
+    <div class="dots" aria-hidden="true">${Array.from({length:questionCount()}, (_, i) => `<i class="${i < game.log.length ? 'saved' : i === game.log.length ? 'n' : ''}"></i>`).join('')}</div>
+    ${choices}`;
   document.getElementById('quit').onclick = home;
-  // Classic presents one quiz photo. Hard presents the whole lineup.
-  for (const p of save.hard ? game.cast : [right]) {
-    Object.assign(save.rotations[p], game.pendingQuiz[p]);
-  }
-  persist();
-  const buttons = app.querySelectorAll('.opt');
-  buttons.forEach((button,index) => button.onclick = () => {
-    buttons.forEach(b => b.disabled = true);
-    button.classList.add('selected');
+  app.querySelectorAll('.opt').forEach((button,index) => button.onclick = () => {
+    if (!app.contains(button)) return;
     const pick = order[index];
-    game.log.push({right, pick, image:images[right], cast:game.cast});
-    const last = game.log.length === rounds;
-    document.getElementById('out').innerHTML = `<div class="foot"><div>
-      <p>Pick saved. Answers appear after the last question.</p>
-      <button class="btn" id="next">${last ? 'See results' : 'Study next lineup'} ${arrow}</button>
-    </div></div>`;
-    const next = document.getElementById('next');
-    next.onclick = last ? end : nextLineup;
-    next.focus({preventScroll:true});
+    game.targets.shift();
+    game.revealed.add(save.rotations[right].tested);
+    game.log.push({right, pick, image:images[right]});
+    if (!game.targets.length) {
+      game.cache.clear();
+      releaseImages(game.log.map(l => l.image));
+    }
+    feedback(right, pick, order, images[right]);
   });
   scrollTo(0,0);
 }
+
+function feedback(right, pick, order, image) {
+  const ok = pick === right;
+  const last = game.log.length === questionCount();
+  const more = game.targets.length > 0;
+  const letter = p => 'ABCDEF'[order.indexOf(p)];
+  const correction = save.hard
+    ? `Correct choice ${letter(right)}${ok ? '' : ' · You chose ' + letter(pick)}`
+    : ok ? 'You matched the new angle.' : 'You chose ' + people[pick].name + '.';
+  app.innerHTML = `<div class="bar"><button id="quit">Quit</button><span>Question ${game.log.length} of ${questionCount()}</span>
+      <strong>${game.log.filter(l => l.pick===l.right).length} correct</strong></div>
+    <section class="feedback">
+      <h2 tabindex="-1" id="verdict" class="${ok?'hit':'miss'}">${ok?'Correct!':'Not quite'}</h2>
+      <p class="mute">${correction}</p>
+      <div class="card">
+        <div class="who">${portrait(right)}<strong>${people[right].name}</strong></div>
+        <h3>Quiz angle</h3>${view(image,'correct quiz view')}
+        <h3>Your study photos</h3>${studiedViews(right)}
+      </div>
+    </section>
+    <div class="foot"><div><button class="btn" id="next">${last ? 'See results' : more ? 'Next question' : 'Study next lineup'} ${arrow}</button></div></div>`;
+  document.getElementById('quit').onclick = home;
+  document.getElementById('next').onclick = last ? end : more ? ask : nextLineup;
+  document.getElementById('verdict').focus({preventScroll:true});
+  scrollTo(0,0);
+}
+
 function celebrate() {
   if (!motion()) return;
   const colors = ['var(--acc)', 'var(--pop)', '#e8b52d', '#61c6bd'];
@@ -1206,21 +1231,21 @@ function end() {
     score += points;
     if (ok) hits++;
     return `<li>${view(image,'answer ' + (i+1))}
-      <div><small>Round ${i+1}</small><em>${people[right].name}</em>
+      <div><small>Question ${i+1}</small><em>${people[right].name}</em>
         ${ok ? '' : `<small>${save.hard ? 'You picked the feet of' : 'You picked'} ${people[pick].name}</small>`}
       </div>
       <span class="pt" style="color:var(--${ok ? 'good' : 'bad'})">${ok ? '+' + points : 'Miss'}</span></li>`;
   }).join('');
   const best = score > (save.best[bestKey()] || 0);
   if (best) { save.best[bestKey()] = score; persist(); }
-  app.innerHTML = `<p class="resultMode">${save.hard ? "Hard" : "Classic"} · ${save.n} people per round</p>
-    <div class="big">${hits}/${rounds}</div>
+  app.innerHTML = `<p class="resultMode">${save.hard ? "Hard" : "Classic"} · ${save.n} people per lineup</p>
+    <div class="big">${hits}/${questionCount()}</div>
     <h2>${score} points${best ? ', a new best' : ''}</h2><p class="mute">Best score: ${save.best[bestKey()] || 0}</p>
     <button class="btn" id="again">${mix} Shuffle &amp; play again</button>
     <ul class="list">${review}</ul>
     <button class="btn" id="home" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Home</button>`;
-  if (best || hits === rounds) celebrate();
-  document.getElementById('again').onclick = () => { replaceLineup(game.log.flatMap(l => l.cast)); start(); };
+  if (best || hits === questionCount()) celebrate();
+  document.getElementById('again').onclick = () => { replaceLineup(game.log.map(l => l.right)); start(); };
   document.getElementById('home').onclick = home;
   scrollTo(0,0);
 }
