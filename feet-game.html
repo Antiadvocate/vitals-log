@@ -132,6 +132,52 @@ main:has(.reverse){max-width:1000px}
 }
 .load{height:5px;margin:18px 0;background:var(--line);border-radius:8px;overflow:hidden}
 .load span{display:block;height:100%;background:var(--acc)}
+
+h1{font-size:clamp(28px,7.8vw,36px);margin-top:12px}
+#hint{font-size:15px;min-height:2.8em}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.settings label,.size{font-size:14px;font-weight:650;min-width:0}
+.settings select{display:block;max-width:100%;width:100%;height:46px;font:inherit;font-size:16px;font-weight:500;color:var(--ink);background:var(--card);padding-inline:9px;border:1px solid var(--line);border-radius:12px;margin-top:6px;text-overflow:ellipsis}
+.label.size{margin:6px 0 0}
+.seg+.label{margin-top:8px}
+#review:empty{display:none}
+#review,.help{font-size:14px}
+#planTitle{font-size:17px}
+#app:has(#go){padding-bottom:calc(26px + env(safe-area-inset-bottom))}
+#app:has(#go) .roster{margin-bottom:12px}
+#app:has(#go) .person img{height:clamp(92px,18svh,170px);aspect-ratio:auto}
+#progressPanel{margin-bottom:-10px;font-size:14px}
+#progressPanel summary{font-weight:650;color:var(--acc)}
+.metric{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.summary,.tip{background:var(--card);border-radius:15px;padding:14px;margin:12px 0 16px}
+.tip{border-left:4px solid var(--acc);font-size:15px}
+.tip b{color:var(--acc)}
+.summary h2{margin-bottom:3px}
+.summary .action{width:100%;justify-content:space-between}
+.galleries .who strong{font-size:17px;line-height:1.15}
+.rail{display:flex;gap:5px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.rail .view{flex:0 0 calc((100% - 5px)/2);scroll-snap-align:start;border-radius:0}
+.rail .view:only-child,.pairs .rail .view{flex-basis:100%}
+.rail .view img{aspect-ratio:.9;height:auto;max-height:40svh;object-fit:contain}
+.rail .view svg,.feedback .views .view svg{top:5px;right:5px;width:23px;height:23px;padding:4px}
+.caption{display:block;padding:6px 2px;background:var(--card);font-weight:600;font-size:13px;color:var(--mute)}
+.galleryNav:not([hidden]){display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line)}
+.galleryNav button{min-width:47px;height:44px;color:var(--acc);background:none;border:none;font-size:28px;line-height:1}
+.galleryNav button:disabled{opacity:.25}
+.galleryNav small{color:var(--mute);font-variant-numeric:tabular-nums}
+.pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pairs .who{flex-direction:column;gap:6px;justify-content:center;text-align:center;padding:12px 4px 4px}
+.pairs .who img{height:62px;width:62px}
+.pairs .who strong{font-size:15px;min-height:2.35em;overflow-wrap:anywhere}
+.pairs .rail .view img{height:clamp(165px,29svh,270px);aspect-ratio:auto}
+.pairs .galleryNav button{min-width:40px}
+.feedback .views b{display:block;font-size:14px;text-align:center;padding:0 4px 12px;overflow-wrap:anywhere}
+.feedback .who small{white-space:nowrap}
+.bar #peek{border:1px solid var(--line);background:var(--card);padding:0 12px;border-radius:13px}
+#app:has(.reverse) .bar{margin-bottom:4px}
+@media(max-width:365px){.settings select{padding-inline:4px}.settings{gap:6px}.bar{font-size:14px}.pairs .galleryNav button{min-width:36px}.pairs .galleryNav small{font-size:12px}}
+
 </style>
 </head>
 <body>
@@ -770,7 +816,7 @@ const app = document.getElementById('app');
 const KEY = 'solemates_wikifeetx_v1';
 const ids = people.map((_,i) => i);
 const lineupSizes = [2,3,4,5,6];
-const save = { hard:false, n:6, best:{}, seen:[], rotations:{} };
+const save = { hard:false, n:3, best:{}, seen:[], rotations:{} };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY))); } catch {}
 // Previous versions stored indices into the mixed pool. Only the last
 // study pair is useful now, and its indices still match the study list.
@@ -785,7 +831,7 @@ if (save.photos) {
 delete save.photos;
 delete save.lastView;
 // Previous versions allowed seven. Keep those scores separate.
-if (!lineupSizes.includes(save.n)) save.n = 6;
+if (!lineupSizes.includes(save.n)) save.n = 3;
 // Aim for a dozen questions, including one extra angle per lineup.
 const lineupCount = () => Math.max(2, Math.round(10 / (save.n + 1)));
 const questionCount = () => lineupCount() * (save.n + 1);
@@ -798,7 +844,7 @@ for (const mode of ['classic-', 'hard-']) {
   }
 }
 delete save.extended;
-const bestKey = () => 'lineups-v2-' + (save.hard ? 'hard-' : 'classic-') + save.n;
+const bestKey = () => 'learn-'+save.level+'-'+(save.focus || 'auto')+'-' + (save.hard ? 'hard-' : 'classic-') + save.n;
 function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {}
 }
@@ -859,80 +905,386 @@ dialog.onclick = e => {
   if (e.target === dialog || (e.target.tagName === 'IMG' && !frame.classList.contains('detail'))) dialog.close();
 };
 
-let lineup = [], game;
-// Shuffle ties, then exhaust the least recently shown people first.
-function fresh(count, exclude) {
-  const age = p => save.seen.indexOf(p);
-  const eligible = ids.filter(p => !exclude.includes(p));
-  return shuffle(shuffle(eligible).sort((a,b) => age(a) - age(b)).slice(0,count));
+// Each label belongs to a specific source photo, independent of the order
+// in which the gallery or questions are presented. x marks an unsuitable view.
+const angles = {
+  s:['Sole','Compare heel width, arch curve and the line across the toes.','b'],
+  b:['Angled sole','Trace the curve from the heel to the ball of the foot.','sp'],
+  t:['Top','Compare the first two toe lengths and the angle of the little toe.','a'],
+  a:['Angled top','Look at the taper from the forefoot to the little toe.','tp'],
+  p:['Side','Compare the arch height and the curve at the back of the heel.','ab'],
+  f:['Front','Check the spacing and the rise and fall of the toe tips.','at'],
+  h:['Heel','Compare the shape of the heel and how it narrows toward the ankle.','bp']
+};
+const labels = {
+"3545759":"b","2137810":"s","2162676":"s","2134015":"s","3545758":"t","7705633":"b","3802468":"s","5145569":"s","5945142":"s","5145571":"p",
+"5571053":"p","5003951":"a","1670722":"x","2029508":"t","5273467":"p","5273476":"p","1673608":"p","6812336":"a","2029525":"p","5273469":"p",
+"6812329":"b","3658448":"x","9796684":"s","3862938":"p","9796685":"s","5261026":"t","9796707":"b","4721231":"x","3862936":"b","9596210":"s",
+"4190725":"p","5003687":"p","1925007":"s","2415732":"t","1925009":"t","1888321":"s","2415726":"t","2415733":"h","1925006":"s","1925002":"s",
+"1888322":"s","2603840":"s","2884383":"s","4019543":"t","3198216":"t","8581633":"s","8581619":"s","8581618":"b","8581609":"s","8581620":"b",
+"4019542":"t","4195272":"s","8581624":"s","4019539":"s","3230072":"s","3230074":"p","3230070":"a","3230073":"s","3866199":"p","3866198":"p",
+"3230075":"p","3866195":"p","3866225":"t","3866258":"p","3866138":"p","1910162":"b","719989":"a","1910008":"s","1910161":"s","1910069":"s",
+"1002867":"f","1002864":"h","1910183":"s","1910075":"p","1910289":"s","1910295":"s","1605303":"t","2039387":"b","2637487":"b","1605307":"s",
+"1605304":"t","2039388":"s","1605306":"t","207090":"a","2039386":"f","4111563":"a","4111545":"b","2192947":"t","2192958":"p","2192970":"b",
+"2192966":"b","2192948":"a","2192969":"s","2192972":"s","2192960":"a","2192968":"s","2192959":"a","3674713":"b","3858657":"s","3781915":"t",
+"3781918":"p","3761034":"s","4289515":"p","3832398":"s","4289520":"p","3858656":"t","4797155":"s","4289518":"s","4780944":"s","2811947":"s",
+"4383152":"t","4137321":"f","4223483":"f","8508336":"p","8508354":"s","8508334":"s","3119791":"s","4223471":"s","2812029":"s","3787921":"s",
+"3787922":"b","3787920":"p","1859226":"a","3787924":"t","1560970":"s","1859225":"t","3787917":"s","1613409":"t","10030312":"b","4817577":"p",
+"9682751":"a","9682768":"s","5202962":"a","3872573":"p","9682745":"a","9682742":"f","4458492":"t","5202963":"h","3538913":"s","5668537":"p",
+"9682752":"a","2403819":"p","3678228":"b","2562575":"t","3678226":"s","2403816":"s","3678246":"b","3056583":"p","2403818":"t","3678222":"a",
+"3693253":"p","1844899":"b","2013494":"s","4601929":"t","1073705":"s","274164":"s","1073690":"s","2013500":"b","1610450":"s","1028713":"s",
+"1073696":"b","1073706":"s","7382294":"s","1072110":"t","2825356":"s","2619997":"s","2837932":"s","2837948":"s","2825352":"s","2495092":"s",
+"2837939":"s","2495091":"s","2825354":"s","2262066":"h","2162779":"t","1997930":"b","2162783":"p","2262067":"a","3279312":"s","9662370":"h",
+"3667611":"s","3667616":"s","3667617":"b","3667599":"s","3655627":"s","2449977":"f","2449976":"a","3015652":"s","1915424":"s","1915417":"s",
+"1915420":"b","1915414":"s","1915407":"s","4797163":"s","3015651":"s","1046410":"s","2559602":"s","2559609":"s","2559603":"b","2559607":"s",
+"2559614":"t","2559608":"s","2559611":"f","2559600":"f","2559604":"b","7868507":"p","1733476":"s","1892852":"t","2295955":"t","3667803":"s",
+"1892857":"s","2095890":"p","1780989":"s","3864920":"b","3648446":"s","3667795":"s","1733477":"s","8645399":"s","9277203":"t","9277207":"t",
+"8645384":"s","9277205":"f","8645394":"s","9277209":"s","9277208":"s","8645404":"x","9772105":"b","9772102":"t","9277206":"s","2031075":"a",
+"4816614":"t","3777312":"s","3634955":"b","5010881":"s","4739842":"s","3634960":"s","3777315":"b","6421604":"p","5655551":"s","4325938":"s",
+"3334218":"a","1958459":"s","1958437":"a","1958491":"s","2261813":"s","2143675":"s","2143660":"s","2261814":"s","2143671":"s","1993532":"f",
+"1958465":"s","2261816":"s","3379530":"s","3205002":"h","3173036":"s","3205001":"h","3399332":"b","3649152":"f","3399336":"s","3260497":"s",
+"3204998":"s","3399339":"f","3268123":"a","2515516":"t","2514946":"b","2520703":"s","2514952":"s","2515512":"s","3478340":"s","3478342":"s",
+"2516087":"h","2675038":"s","2776681":"s","1959656":"b","1826695":"a","1918449":"s","1940244":"p","3609015":"s","1780962":"s","1940247":"a",
+"1940688":"s","1826694":"a","1941362":"s","2518706":"f","3609049":"s","1310852":"s","2794787":"a","2192811":"a","1258127":"s","1806359":"s",
+"2794785":"s","1806361":"s","2794786":"f","1258126":"s","1258272":"f","1806371":"s","2424327":"t","2381007":"s","4005891":"t","2377830":"s",
+"3690682":"s","2424328":"s","4005889":"s","4005893":"b","2377831":"s","3861215":"b","7237708":"s","3690697":"s","1858910":"b","3777155":"s",
+"1858913":"a","1858908":"s","1858627":"s","1858633":"p","1858637":"s","1858625":"f","1858630":"s","1858909":"p","1858907":"s","1941371":"s",
+"2002665":"t","3695427":"s","1941376":"s","1941373":"s","1941372":"s","2975408":"b","1941377":"s","1941375":"s","1941374":"b","1941379":"s",
+"5680167":"s","8626222":"f","3260437":"b","3143374":"s","3289273":"s","8626212":"p","8626223":"s","4529402":"s","3260439":"s","8626230":"s",
+"3168008":"p","4366786":"b","3871921":"s","4366789":"a","4635775":"b","4269730":"s","4575590":"s","4575588":"t","2942345":"s","4387378":"s",
+"3706055":"h","4433677":"s","3669851":"s","3751199":"t","7198815":"t","3846671":"a","7198816":"t","3751200":"b","3751203":"t","7198821":"b",
+"8046394":"a","8046340":"s","8046393":"a","3435317":"f","3435339":"p","2372152":"t","3435313":"s","3435340":"p","3435334":"p","3435320":"b",
+"3435314":"b","3435335":"x","3435316":"s","9338958":"b","1910141":"s","2340710":"p","2556051":"s","9213200":"p","4020261":"p","1445580":"s",
+"5889888":"s","1910139":"t","2340713":"s","2650913":"a","1910133":"a","4909192":"b","4288865":"s","4319817":"t","5297523":"s","4909202":"s",
+"6908065":"s","6908070":"s","6908054":"s","4909201":"s","8048180":"t","6908044":"s","9366704":"s","9366687":"s","9164108":"s","9164056":"s",
+"9366699":"s","9164063":"s","9164062":"s","9164160":"s","9164095":"b","9164119":"s","9164140":"s","4789621":"p","1757132":"a","2260932":"t",
+"2260889":"p","2769036":"b","1757134":"p","4789626":"f","4789622":"f","7124148":"t","4000150":"t","2666775":"s","3738757":"s","2771779":"s",
+"3738587":"s","3738689":"s","5467303":"s","2771780":"s","8508131":"t","5467306":"s","3802233":"s","3738751":"b","3738682":"s","7512004":"s",
+"2070257":"a","2070258":"p","2070264":"s","4213953":"s","2070259":"t","2070260":"b","7512008":"s","2070263":"s","3684994":"p","2007574":"s",
+"2007572":"s","2007578":"s","2007573":"s","2007580":"s","2007564":"s","3888229":"h","3888225":"a","2007568":"s","3888086":"x","7775737":"p",
+"1720732":"s","1720733":"s","1720726":"s","7775734":"s","1720725":"s","2266698":"s","7775730":"s","3694029":"p","3694012":"p","9803849":"p",
+"4792719":"s","6588298":"p","6588299":"p","4157440":"s","7566479":"t","4589378":"t","6588293":"p","4188366":"s","4883787":"s","5621053":"s",
+"4827546":"s","4157439":"b","8661364":"s","3975460":"f","7086370":"t","8661337":"s","2506101":"s","8661380":"s","2495449":"s","3115243":"s",
+"8661342":"s","8661418":"s","8661345":"s","1963517":"p","1152348":"s","1152353":"t","1963516":"f","1963531":"s","2199406":"s","1963533":"s",
+"1963527":"s","2657095":"s","2199407":"b","1963499":"p","1827291":"h","2307598":"s","2046581":"t","1827295":"s","1827292":"h","2203098":"s",
+"1827296":"s","1827284":"s","1827289":"t","2203099":"s","2307599":"t","8598479":"f","2007283":"s","8598496":"t","8598475":"s","8598560":"s",
+"8598480":"s","2127167":"s","8598477":"b","8598483":"b","2663158":"p","2127154":"s","1997910":"s","2447049":"f","2198628":"a","2198623":"s",
+"2198633":"s","2198622":"b","1997916":"a","1997912":"s","2447052":"s","2198629":"a","2198630":"f","9046132":"b","9159991":"s","9366592":"b",
+"9159979":"s","9076751":"s","9046133":"b","9159980":"s","9159978":"s","9159989":"s","9076753":"s","9046120":"s","6974741":"b","7512113":"a",
+"3250742":"s","7644685":"s","2915463":"s","2776973":"s","7644686":"s","7462444":"b","7005301":"s","7512071":"s","4639303":"p","5136626":"t",
+"5438357":"t","6163970":"s","6164113":"s","4653061":"b","6163978":"s","6163984":"s","6164114":"s","6163963":"s","6163958":"b","6163957":"s",
+"2682695":"a","9662425":"t","2682694":"t","2682693":"a","8839629":"s","8577774":"t","8839637":"a","9662408":"a","8839631":"s","8839630":"s",
+"2682698":"t","7943984":"b","9303535":"s","9728004":"s","7919024":"s","7919163":"s","9727998":"p","9727994":"p","7919148":"p","7919112":"s",
+"8346775":"p","7919140":"p","7219769":"a","7198600":"t","7219779":"s","7219776":"t","7198536":"s","7198538":"s","8507188":"s","8507195":"s",
+"7198537":"s","8507189":"s","6309093":"p","7875917":"t","7875943":"s","1324611":"s","7875913":"s","7875908":"s","7875945":"s","7875942":"s",
+"1324616":"s","7875941":"p","1324612":"s","1324608":"s","1980311":"s","3746955":"b","2092172":"s","2430874":"s","3312951":"b","4476302":"s",
+"1980312":"s","2328612":"s","2095634":"s","3746954":"b","1980306":"s","7644660":"h","5369894":"b","7644663":"s","7973810":"s","4320107":"s",
+"7644664":"s","3438397":"s","7644658":"s","3438396":"s","4320110":"t","8034354":"t","10042930":"s","8034352":"s","6188474":"t","9998828":"p",
+"8034348":"s","9998833":"p","8034355":"t","9225152":"s","10042908":"a","10042921":"p","3172154":"t","2126138":"s","346574":"s","1181967":"p",
+"1796081":"p","3172160":"h","3172166":"p","3172164":"p","346577":"s","7124734":"f","7124745":"s","2298682":"p","1737140":"p","2041150":"t",
+"2041153":"t","1800673":"t","1737141":"t","2041155":"p","1965075":"h","2298687":"t","4322466":"t","2976359":"a","1965080":"t","2199202":"t",
+"1595516":"f","4570178":"t","1871026":"s","1595508":"s","2199201":"s","2199205":"s","2199218":"f","2199208":"a","1595514":"s","8646551":"s",
+"3982502":"p","8646557":"x","1929113":"s","8646556":"f","1929122":"b","3982505":"s","8646553":"s","3982513":"t","155106":"s","9607603":"s",
+"9607629":"t","9607602":"s","6255892":"s","9229154":"t","9607632":"s","6255911":"s","9229152":"t","6255917":"b","8581494":"a","7081745":"t",
+"7647204":"t","7081740":"s","7647181":"s","7081766":"s","7647190":"b","7081749":"s","5134780":"s","7647158":"s","7647176":"s","5134773":"b",
+"9661817":"h","7045317":"s","7045316":"s","7045338":"t","7045337":"f","7045343":"t","7045333":"b","7159209":"s","7159177":"s","7045369":"s",
+"5317156":"s","5317149":"b","5317157":"s","4214171":"s","5317158":"s","5317154":"p","4214177":"b","8532790":"p","5317152":"s","4214170":"s",
+"7082110":"a","7082184":"f","5835677":"a","5271321":"b","7082183":"f","7695642":"b","7082185":"a","5271313":"t","6143999":"s","7695644":"s",
+"7695660":"p","3110782":"p","10006262":"s","2804666":"t","2804665":"s","3110778":"b","3110777":"s","10006252":"s","3110779":"s","8939133":"p",
+"3662743":"h","3160834":"f","2479495":"a","3160840":"s","2479498":"s","3160835":"f","3160844":"s","3160843":"s","2498535":"s","3148867":"s",
+"3160846":"s","2498534":"a","2674678":"t","2031141":"s","2711271":"t","2031139":"s","2711269":"s","4249270":"s","2031140":"s","4249280":"s",
+"2031133":"b","1780236":"a","2031137":"s","2360499":"s","3645291":"s","2347604":"s","3653269":"b","2351638":"b","3653292":"p","2351644":"s",
+"2623316":"s","3084580":"s","3653304":"p","3653333":"s","2050540":"h","1894114":"a","2050537":"f","2050542":"s","2050541":"h","2050538":"p",
+"8295107":"s","8295111":"s","1894109":"a","8295149":"s","8295118":"s","2050550":"p","3754803":"s","2491022":"t","2754305":"s","2771717":"s",
+"2754304":"b","2754306":"s","2754277":"s","3754808":"s","3754807":"s","2491020":"s","2302422":"s","6662709":"b","2069155":"s","9590888":"p",
+"1609339":"a","1750835":"p","2040249":"t","9590892":"s","2069152":"b","2069159":"s","2040251":"t","934363":"p","9201133":"s","9201126":"p",
+"9201232":"t","9201184":"s","9201158":"s","9201223":"t","9201153":"s","9201124":"s","9201200":"s","10073655":"t","9201216":"a","8800731":"t",
+"8728298":"t","9023470":"t","8800722":"t","10005974":"t","10006010":"t","10005973":"t","9023465":"s","8611870":"t","10005967":"s","10006034":"t",
+"2811862":"s","2902677":"h","2811861":"t","2811863":"s","2811857":"b","2902681":"t","2826126":"p","2826124":"s","3989390":"f","2853123":"f",
+"8527971":"s","8528017":"t","8528029":"s","8528013":"s","8527978":"s","6117258":"s","8527972":"s","6117260":"s","8528036":"t","9843848":"s",
+"8528014":"s","6844737":"t","4998340":"t","1919508":"a","1919501":"s","1919499":"t","1919509":"f","4998319":"t","1919505":"h","4998360":"s",
+"1919504":"t","4998383":"s","4998376":"s","8874073":"p","8874111":"t","8874045":"p","8874048":"b","8874071":"p","8874011":"b","8874102":"p",
+"1920901":"t","8874095":"b","1920900":"t","4179078":"t","4179079":"s","4179080":"s","2188110":"s","4179081":"s","8948867":"t","5337423":"t",
+"4107551":"b","4143750":"s","8948971":"p","2309830":"s","9877337":"s","6730696":"t","9877323":"t","9303651":"t","6839283":"t","9303650":"s",
+"9877338":"b","9877335":"t","8504283":"s","6188423":"b","8459543":"t","6194603":"t","8459544":"a","6194598":"t","5933725":"t","8459534":"t",
+"6194590":"p","8459528":"s","8459496":"p","5933729":"s","2684776":"t","2684772":"s","2684773":"a","2684775":"t","2684774":"a","3494697":"a",
+"2582407":"a","3667940":"b","2582507":"s","2582439":"p","2383724":"a","3018000":"s","2383723":"s","3017999":"f","2081387":"a","2643185":"b",
+"2643187":"b","2044269":"s","2044277":"s","1795299":"s","2081394":"a","1989475":"s","997222":"f","997224":"t","1312446":"s","1989476":"f",
+"997228":"s","997226":"s","1312448":"s","997227":"t","997223":"a","9310165":"p","3585844":"s","2534290":"t","3585841":"p","3585834":"s",
+"3585846":"b","3585832":"s","3585842":"s","3585837":"s","3585831":"p","3117481":"s","1208793":"x","1749273":"a","2729599":"s","2371462":"p",
+"2471304":"a","2368072":"p","1909300":"b","1921507":"t","1921506":"s","1921502":"s","1921499":"h","3859076":"a","6272708":"t","2368073":"p",
+"1921491":"s","5005006":"s","1270554":"s","1270560":"s","1270573":"f","3807596":"f","5005012":"a","1270580":"a","1270557":"s","1270571":"t",
+"5003999":"s","1270579":"t","5003996":"p","1612962":"p","2531738":"s","1612961":"b","3842462":"p","1920789":"p","2383676":"b","3842459":"p",
+"9268193":"p","1920792":"p","3065031":"a","1612966":"t","9979272":"p","3946814":"t","3946815":"s","5393792":"s","3946813":"s","5393790":"p",
+"3946812":"s","9979270":"s","3914196":"s","10007702":"p","9747756":"a","6962229":"a","6962236":"x","6962265":"p","1814235":"h","6962227":"s",
+"9747755":"p","3989378":"a","6962266":"b","9747748":"s","6962264":"s","6557539":"p","1795454":"h","1795438":"s","3891956":"p","2200838":"p",
+"2200822":"b","2200844":"p","1795436":"s","2200842":"p","2200836":"a","3915944":"t","1255526":"s","1255507":"t","6099516":"s","8513233":"t",
+"8513232":"s","4288704":"s","6099543":"f","4232963":"p","6099515":"s","6099518":"a","4288705":"s","4288706":"f","4232967":"s","6128102":"s",
+"4288701":"f","9728490":"a","9728492":"a","9027119":"t","7639814":"s","9728495":"s","7973510":"s","3682009":"s","7639805":"b","9728496":"s",
+"3979689":"s","3697660":"b","1807149":"f","1807148":"p","5082191":"s","1807150":"p","1828699":"p","5082195":"p","5927207":"t","5082197":"p",
+"1828700":"p","5082243":"s","1828702":"p","1828697":"p","1828698":"p","3756012":"b","3756023":"b","3756126":"f","3755655":"s","3756028":"s",
+"3756130":"b","3755667":"s","3756008":"s","3756021":"a","3756142":"s","2928418":"s","3841953":"a","4641868":"s","1699307":"t","1926382":"s",
+"1415203":"s","1415212":"s","8990541":"s","1926381":"t","8990526":"s","8990517":"s","3013523":"f","2044493":"s","8668294":"f","8668509":"s",
+"8668491":"s","7100243":"t","4327715":"s","8668492":"s","7100231":"s","4327822":"p","4327786":"s","4327777":"s","4327781":"s","2092129":"s",
+"2092112":"p","2092155":"s","2093421":"s","2021265":"s","2092137":"b","2093441":"s","2093375":"s","2093449":"s","2093332":"f","2021268":"b"
+};
+const angle = id => labels[id];
+const nameOf = k => angles[k][0];
+const describe = keys => [...keys].map(nameOf).join(' + ');
+const levels = [
+  ['Beginner','Same view, different photo. Start by learning one feature.'],
+  ['Intermediate','Study a nearby view. The camera angle shifts for the quiz.'],
+  ['Advanced','Study two views. The quiz switches between them.'],
+  ['Expert','The quiz shows a view outside your study angles.']
+];
+if (!save.coach) {
+  save.coach = {pairs:{}, stats:{}, recent:[]};
+  save.n = 3;
+  save.hard = false;
+  save.level = 0;
+  save.focus = '';
 }
+const coach = save.coach;
+if (!levels[save.level]) save.level = 0;
+for (const person of people) {
+  for (const id of [...person.studyIds,...person.quizIds]) {
+    if (!angles[angle(id)] && angle(id)!=='x') throw Error('Missing photo angle');
+  }
+}
+function studyPool(p, keys) {
+  return people[p].studyIds.filter(id => {
+    const k = angle(id);
+    if (!angles[k]) return false;
+    if (save.level===1) return angles[keys][2].includes(k);
+    if (save.level===3) return k!==keys && !angles[keys][2].includes(k) && !angles[k][2].includes(keys);
+    return true;
+  });
+}
+const quizPool = (p,keys) => people[p].quizIds.filter(id => keys.includes(angle(id)));
+const historyFor = p => save.rotations[p] || {};
+const plans = () => {
+  const all = Object.keys(angles);
+  const keys = save.level===2 ? all.flatMap((k,i) => all.slice(i+1).map(v => k+v)) : all;
+  return keys.map(keys => {
+    const pool = ids.filter(p => {
+      const study = studyPool(p,keys), quiz = quizPool(p,keys);
+      if (!study.length || quiz.length < (save.hard ? 2 : 1)) return false;
+      return [...keys].every(k => quiz.some(id => angle(id)===k) &&
+        (save.level===1 || save.level===3 || study.some(id => angle(id)===k)));
+    });
+    return {keys,pool};
+  }).filter(({keys,pool}) => pool.length>=save.n && pool.some(p => quizPool(p,keys).length>1));
+};
+
+// Similar poses in specific study frames give new pairs a useful point
+// of comparison. Actual mix-ups take precedence over visual similarity.
+const pairExamples = {"s":{"0":[2137810,"c"],"2":[9796684,"r"],"3":[1925007,"r"],"4":[8581633,"r"],"6":[1910008,"r"],"8":[2192969,"r"],"9":[3858657,"r"],"10":[2811947,"d"],"11":[3787921,"r"],"12":[9682768,"r"],"14":[2013494,"r"],"15":[7382294,"c"],"16":[3279312,"c"],"17":[3655627,"r"],"18":[1046410,"r"],"19":[1733476,"r"],"20":[8645399,"r"],"21":[3777312,"r"],"22":[1958459,"c"],"23":[3379530,"r"],"24":[2520703,"r"],"25":[1918449,"c"],"26":[1310852,"c"],"27":[2381007,"r"],"28":[3777155,"c"],"29":[1941371,"c"],"30":[5680167,"c"],"31":[3871921,"r"],"32":[3669851,"r"],"33":[3435313,"r"],"34":[1910141,"r"],"35":[4288865,"r"],"36":[9366704,"d"],"38":[3738757,"r"],"39":[7512004,"r"],"40":[2007574,"c"],"41":[1720732,"r"],"42":[4792719,"c"],"43":[8661364,"c"],"44":[1152348,"r"],"45":[2307598,"d"],"46":[2007283,"c"],"47":[1997910,"r"],"48":[9159991,"r"],"49":[3250742,"d"],"50":[6163970,"r"],"51":[8839629,"c"],"52":[9303535,"c"],"53":[7219779,"r"],"54":[7875943,"d"],"55":[1980311,"c"],"56":[7644663,"r"],"57":[10042930,"r"],"58":[2126138,"r"],"60":[1871026,"r"],"61":[8646551,"c"],"62":[9607603,"r"],"63":[7081740,"c"],"64":[7045317,"c"],"65":[5317156,"d"],"67":[10006262,"r"],"68":[3160840,"r"],"69":[2031141,"c"],"70":[2360499,"r"],"71":[2050542,"r"],"72":[3754803,"c"],"73":[2069155,"c"],"74":[9201133,"r"],"76":[2811862,"d"],"77":[8527971,"r"],"78":[1919501,"r"],"80":[4179079,"d"],"81":[9877337,"r"],"83":[2684772,"c"],"84":[3018000,"r"],"85":[1989475,"r"],"86":[3585844,"c"],"87":[2729599,"r"],"88":[5005006,"r"],"90":[3946815,"d"],"91":[6962227,"r"],"92":[1795438,"d"],"93":[6099516,"r"],"94":[7639814,"c"],"95":[5082191,"r"],"96":[3755655,"r"],"97":[4641868,"c"],"98":[8668509,"r"],"99":[2092129,"c"]},"t":{"4":[4019543,"f"],"7":[1605303,"f"],"9":[3781915,"t"],"11":[3787924,"t"],"13":[2562575,"t"],"20":[9277203,"f"],"32":[3751199,"t"],"35":[4319817,"t"],"37":[2260932,"f"],"45":[2046581,"t"],"51":[9662425,"t"],"57":[8034354,"r"],"59":[2041150,"f"],"62":[9607629,"t"],"64":[7045338,"f"],"73":[2040249,"t"],"74":[9201232,"t"],"75":[8800731,"f"],"76":[2811861,"r"],"77":[8528017,"t"],"78":[6844737,"f"],"79":[8874111,"f"],"80":[4179078,"f"],"81":[6730696,"r"],"82":[8459543,"f"],"85":[997224,"t"],"87":[1921507,"f"],"97":[1699307,"t"]}};
+let lineup = [], game, focusKeys = '', review = null, matched = false;
 function remember() {
   save.seen = save.seen.filter(p => !lineup.includes(p)).concat(lineup);
+  coach.recent = [focusKeys,...coach.recent].slice(0,4);
   persist();
 }
-function replaceLineup(exclude = lineup) {
-  remember();
-  lineup = fresh(save.n, exclude);
+const pairKey = (a,b) => [Math.min(a,b),Math.max(a,b)].join('-');
+function record(right, pick, k, peeked) {
+  const stat = coach.stats[k] ||= {tries:0,hits:0,help:0};
+  stat.tries++;
+  if (peeked) stat.help++;
+  if (right===pick) {
+    stat.hits++;
+    // Retire a pair only after independent recognition in the same lineup.
+    if (!peeked) for (const other of game.cast) {
+      const key = pairKey(right,other), pair = coach.pairs[key];
+      if (pair && --pair.weight<=0) delete coach.pairs[key];
+    }
+  } else {
+    const pair = coach.pairs[pairKey(right,pick)] ||= {a:right,b:pick,weight:0};
+    pair.weight=Math.min(8,pair.weight+3);
+    pair.keys=game.keys;
+    pair.level=save.level;
+  }
+  persist();
 }
-function home() {
+
+// All candidates face the same angle constraint. Neither question order
+// nor the target's identity can determine the viewing angle of a distractor.
+function chooseLineup(exclude=[], adaptive=false, requested=null) {
+  let choices = plans();
+  if (!choices.some(c => c.keys===save.focus)) save.focus='';
+  if (save.focus) choices=choices.filter(c => c.keys===save.focus);
+  review=null;
+  if (adaptive || requested) {
+    const pairs = requested ? [requested] : shuffle(Object.values(coach.pairs)).sort((a,b)=>b.weight-a.weight);
+    for (const pair of pairs) {
+      const valid = choices.filter(c => c.pool.includes(pair.a) && c.pool.includes(pair.b) && (save.n>2 || [pair.a,pair.b].some(p=>quizPool(p,c.keys).length>1)));
+      if (!valid.length) continue;
+      review=pair;
+      choices=valid.some(c=>c.keys===pair.keys) ? valid.filter(c=>c.keys===pair.keys) : valid;
+      break;
+    }
+  }
+  const age = p => save.seen.indexOf(p);
+  function rank(c) {
+    const available = c.pool.filter(p=>!exclude.includes(p));
+    const fresh = available.filter(p=>age(p)<0).length;
+    const weak = [...c.keys].reduce((sum,k) => {
+      const v=coach.stats[k];
+      return sum+(v ? (v.tries-v.hits+v.help*.5)/(v.tries+2) : 0);
+    },0);
+    return (save.n===2 && save.level===0 && pairExamples[c.keys] ? 6 : 0)+Math.min(save.n,available.length)*30+Math.min(save.n,fresh)*2+
+      (coach.recent.includes(c.keys) ? 0 : 4)+weak*5+Math.random()*4;
+  }
+  const {keys,pool} = choices.map(c=>({...c,score:rank(c)})).sort((a,b)=>b.score-a.score)[0];
+  focusKeys = keys;
+  const count = p => quizPool(p,keys).length;
+  const priority = p => (exclude.includes(p) ? 1000 : 0)+age(p) - (save.hard ? Math.min(3,count(p))*2 : 0);
+  const sorted = shuffle(pool).sort((a,b)=>priority(a)-priority(b));
+  let cast=review ? [review.a, review.b] : [];
+  if (!cast.some(p=>count(p)>1)) cast.push(sorted.find(p=>count(p)>1));
+  matched=false;
+  const examples=save.level===0 && pairExamples[keys];
+  if (save.n===2 && !review && examples) {
+    const shape=examples[cast[0]][1];
+    const match=sorted.find(p=>!cast.includes(p) && !exclude.includes(p) && examples[p][1]===shape);
+    if (match!==undefined) {cast.push(match); matched=true;}
+  }
+  for (const p of sorted) if (cast.length<save.n && !cast.includes(p)) cast.push(p);
+  lineup=shuffle(cast);
+}
+function replaceLineup(exclude=lineup) {
+  remember();
+  chooseLineup(exclude);
+}
+function galleryFor(p, keys) {
+  const previous=historyFor(p).studied || [];
+  const source=shuffle(studyPool(p,keys)).sort((a,b)=>Number(previous.includes(a))-Number(previous.includes(b)));
+  const result=[];
+  function take(id) {
+    if (id && !result.includes(id) && result.length<6) result.push(id);
+  }
+  if (matched) take(pairExamples[keys][p][0]);
+  if (save.level===0 || save.level===2) {
+    for (const k of keys) if (!result.length || save.level===2) take(source.find(id=>angle(id)===k));
+  }
+  if (save.level===0) take(source.find(id=>angle(id)===keys && !result.includes(id)));
+  for (const id of source) if (!result.some(v=>angle(v)===angle(id))) take(id);
+  source.forEach(take);
+  return result;
+}
+// Prefer the least recently shown compatible quiz photo. The repeated
+// target must get a distinct scored photo even in a small reverse pool.
+function nextQuiz(p,k,round,right) {
+  const prev = historyFor(p);
+  const recent = prev.recentQuiz || [...(prev.quizSeen || []),prev.tested].filter(Boolean);
+  const scored = round.scored[p];
+  let pool = quizPool(p,k);
+  if (p===right && scored) pool=pool.filter(id=>id!==scored);
+  const order = id => (id===scored ? 20 : 0)+recent.indexOf(id);
+  const tested = shuffle(pool).sort((a,b)=>order(a)-order(b))[0];
+  if (!tested) throw Error('Missing eligible quiz photo');
+  return {tested,recentQuiz:[...new Set(recent.filter(id=>id!==tested)),tested].slice(-5)};
+}
+function schedule(cast,keys) {
+  const order=shuffle(cast);
+  const repeat=sample(cast.filter(p=>quizPool(p,keys).length>=2));
+  const steps = shuffle([...keys]);
+  const first = order.indexOf(repeat);
+  const slots = Array.from({length:cast.length+1},(_,i)=>i).filter(i=>
+    steps.length===1 || Math.max(first-i+1,i-first)%2===1);
+  const spaced=slots.filter(i=>i!==first && i!==first+1);
+  order.splice(sample(spaced.length ? spaced : slots),0,repeat);
+  return order.map((p,i)=>({p,k:steps[i%steps.length]}));
+}
+
+function home(practice=null) {
   releaseImages();
-  game = null;
-  lineup = fresh(save.n, []);
+  game=null;
+  if (!practice?.weight) practice=null;
+  chooseLineup([],true,practice);
   app.innerHTML = `<div class="bar"><div class="brand">${icon('M3 9h14v12H3zM7 5h14v12M6 17l3-3 3 3 2-2 3 3')} Sole Mates</div>
     <span class="mute">wikiFeet X · ${people.length} people</span></div>
-    <h1 id="title"></h1>
+    <h1>Learn the lineup</h1>
     <p class="mute" id="hint"></p>
     <div class="modes" role="group" aria-label="Game mode">
       <button data-mode="normal">Classic<small>Pick the face</small></button>
-      <button data-mode="hard">Hard<small>Pick the feet</small></button>
+      <button data-mode="hard">Reverse<small>Pick the feet</small></button>
     </div>
-    <div class="sizeLabel" id="sizeLabel">People per lineup</div>
-    <div class="seg" role="group" aria-labelledby="sizeLabel">${lineupSizes.map(n => `<button data-n="${n}" aria-label="${n} people">${n}</button>`).join('')}</div>
-    <div class="label"><h2>Your lineup</h2>${shuffleButton}</div>
+    <div class="settings">
+      <label>Difficulty<select id="level">${levels.map(([name],i)=>`<option value="${i}">${name}</option>`).join('')}</select></label>
+      <label>Quiz view<select id="focus"></select></label>
+    </div>
+    <div class="label size"><span id="sizeLabel">People per lineup</span><button id="pair" class="action">Pair practice</button></div>
+    <div class="seg" role="group" aria-labelledby="sizeLabel">${lineupSizes.map(n=>`<button data-n="${n}" aria-label="${n} people">${n}</button>`).join('')}</div>
+    <div class="label"><h2 id="planTitle"></h2>${shuffleButton}</div>
     <div id="lineup" aria-live="polite"></div>
+    <p id="review" class="mute"></p>
     <button class="btn" id="go">Study lineup ${arrow}</button>
     <p class="mute center" id="stats"></p>
+    <details id="progressPanel"><summary>Your progress</summary></details>
     <details><summary>Photo sources</summary>
-      <p>Portraits and full-foot photos come from wikiFeet X galleries. The game loads photos from this site as you play. External gallery links lead to an adult site (18+). Study photos keep their backgrounds and original color. Quiz photos come from a separate set. They keep their natural colors, with the surroundings faded to reduce clues. Each person has five quiz photos. The game cycles through all five before repeating one while saved progress is available. Some polish, accessories and other cues can still be visible.</p>
+      <p>Portraits and full-foot photos come from wikiFeet X galleries. The game loads photos from this site as you play. External gallery links lead to an adult site (18+). Study photos keep their backgrounds and original color. Quiz photos come from a separate set. They keep their natural colors, with the surroundings faded to reduce clues. The game rotates compatible photos for each view. Some people have fewer than five matches. Angle labels are approximate. Full study photos may contain adult content. Some polish, accessories and other cues can still be visible.</p>
       <ul>${people.map(({name}) => `<li><a target="_blank" rel="noopener noreferrer" href="https://www.wikifeetx.com/${name.replaceAll(' ','_')}">${name}</a></li>`).join('')}</ul>
     </details>`;
-  function updateMode() {
-    app.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', save.hard === (b.dataset.mode === 'hard')));
-    document.getElementById('title').textContent = save.hard ? 'Which feet match?' : 'Whose feet are these?';
-    document.getElementById('hint').textContent = save.hard
-      ? 'Study two photos per person. Match each face to a new angle.'
-      : 'Study two photos per person. Match each new angle to a face.';
-    const best = save.best[bestKey()];
-    document.getElementById('stats').textContent = `${questionCount()} questions · ${lineupCount()} lineups · ` + (best ? `Best score: ${best}` : '100 points per match + streak bonuses');
-  }
-  app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
-    save.hard = b.dataset.mode === 'hard';
-    persist();
-    updateMode();
-  });
+  const level=document.getElementById('level'), focus=document.getElementById('focus');
   function preview() {
-    updateMode();
-    app.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === save.n));
-    const roster = document.getElementById('lineup');
-    roster.className = 'roster size-' + save.n;
-    roster.innerHTML = lineup.map(p => `<div class="person">${portrait(p)}<span>${people[p].name}</span></div>`).join('');
-  }
-  app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
-    save.n = +b.dataset.n;
-    lineup = lineup.slice(0,save.n);
-    if (lineup.length < save.n) lineup.push(...fresh(save.n - lineup.length, lineup));
+    document.getElementById('hint').textContent=levels[save.level][1];
+    level.value=save.level;
+    focus.innerHTML='<option value="">Auto</option>'+plans().map(({keys})=>
+      `<option value="${keys}">${describe(keys)}</option>`).join('');
+    focus.value=save.focus;
+    app.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',save.hard===(b.dataset.mode==='hard')));
+    app.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',save.n===+b.dataset.n));
+    document.getElementById('pair').textContent=save.n===2 ? 'New pair' : 'Pair practice';
+    document.getElementById('planTitle').textContent=describe(focusKeys);
+    const roster=document.getElementById('lineup');
+    roster.className='roster size-'+save.n;
+    roster.innerHTML=lineup.map(p=>`<div class="person">${portrait(p)}<span>${people[p].name}</span></div>`).join('');
+    document.getElementById('review').textContent = review
+      ? `Practice match · ${people[review.a].name} and ${people[review.b].name}`
+      : save.n===2 ? 'Compare two people side by side. Aim for 80% to add a third.' : '';
+    const best=save.best[bestKey()];
+    document.getElementById('stats').textContent=`${questionCount()} questions · ${lineupCount()} lineups${best?' · Best '+best:''}`;
     persist();
-    preview();
+  }
+  const panel=document.getElementById('progressPanel');
+  const rows=Object.keys(angles).filter(k=>coach.stats[k]);
+  const difficult=Object.values(coach.pairs).sort((a,b)=>b.weight-a.weight)[0];
+  panel.insertAdjacentHTML('beforeend',`<p>Saved in this browser. Missed pairs and challenging views come back for practice. Check lineup lets you study again for no points.</p>
+    ${rows.map(k=>{const v=coach.stats[k];return `<div class="metric"><b>${nameOf(k)}</b><span>${v.hits}/${v.tries} correct · ${v.help} assisted</span></div>`;}).join('')}
+    ${difficult ? `<button class="action" id="revisit">Review ${people[difficult.a].name} &amp; ${people[difficult.b].name} ${arrow}</button>`:''}`);
+  if (difficult) document.getElementById('revisit').onclick=()=>practicePair(difficult);
+  function reset() { chooseLineup(); preview(); }
+  level.onchange=()=>{save.level=+level.value; save.focus='';reset();};
+  focus.onchange=()=>{save.focus=focus.value;reset();};
+  app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+    save.hard=b.dataset.mode==='hard';reset();
   });
-  document.getElementById('shuffle').onclick = e => {
+  app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{save.n=+b.dataset.n;reset();});
+  document.getElementById('pair').onclick=()=>{
+    const change=save.n===2;
+    if (change) remember();
+    save.n=2;save.focus='';
+    chooseLineup(change ? lineup : [],!change);
+    preview();
+  };
+  document.getElementById('shuffle').onclick=e=>{
     replaceLineup();
     preview();
-    if (motion()) e.currentTarget.querySelector('svg').animate([{transform:'rotate(180deg)'},{transform:'rotate(360deg)'}], 360);
+    if(motion()) e.currentTarget.querySelector('svg').animate([{transform:'rotate(180deg)'},{transform:'rotate(360deg)'}],360);
   };
-  document.getElementById('go').onclick = start;
+  document.getElementById('go').onclick=start;
   preview();
   scrollTo(0,0);
 }
+function practicePair(pair) {
+  save.n=2;
+  save.hard=false;
+  save.level=pair.level;
+  save.focus=pair.keys;
+  if (![pair.a,pair.b].some(p=>quizPool(p,pair.keys).length>1)) save.n=3;
+  home(pair);
+}
+
 
 // Keep the original framing, orientation and color. The old outlines are
 // estimates. Give them a generous margin and feather only the surroundings.
@@ -982,37 +1334,6 @@ function sample(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-// History can change the order but never move a photo between pools.
-function studyPair(p) {
-  const {studyIds} = people[p];
-  const {studied = [], remaining = []} = save.rotations[p] || {};
-  const study = [];
-  let bag = studyIds.filter(id => remaining.includes(id));
-  while (study.length < 2) {
-    if (!bag.length) bag = studyIds.filter(id => !study.includes(id));
-    const fresh = bag.filter(id => !studied.includes(id));
-    const next = sample(fresh.length ? fresh : bag);
-    study.push(next);
-    bag = bag.filter(id => id !== next);
-  }
-  return {studied:shuffle(study), remaining:bag};
-}
-
-// A five-view cycle is shared across modes. At the cycle boundary prefer
-// unused angles in this lineup, then avoid photos revealed during feedback.
-function nextQuiz(p, used, revealed) {
-  const {quizIds} = people[p];
-  const {tested, quizSeen = [tested]} = save.rotations[p] || {};
-  let seen = quizIds.filter(id => quizSeen.includes(id) || id === tested);
-  if (seen.length === quizIds.length) seen = [];
-  let options = quizIds.filter(id => id !== tested && !seen.includes(id));
-  for (const avoid of [revealed, used]) {
-    const fresh = options.filter(id => !avoid.has(id));
-    if (fresh.length) options = fresh;
-  }
-  const id = sample(options);
-  return {tested:id, quizSeen:[...seen,id]};
-}
 
 const quizPath = id => imagePath(id);
 async function renderQuiz(id, round) {
@@ -1064,82 +1385,119 @@ async function loadScreen(round, title, jobs, ready, retry) {
 
 function start() { beginRound([],1); }
 
-function questionOrder(cast) {
-  const order = shuffle(cast);
-  const index = Math.floor(Math.random()*cast.length);
-  // Hard shows every option on each question. Place the extra target within
-  // its five-angle window so both scored views are always different.
-  const slots = Array.from({length:cast.length+1}, (_,i) => i)
-    .filter(i => Math.max(index-i+1, i-index) <= 4);
-  order.splice(sample(slots), 0, order[index]);
-  return order;
-}
-
-function beginRound(log, number) {
-  releaseImages(log.map(l => l.image));
-  const cast = lineup.slice();
-  const round = game = {cast, number, log, study:{}, cache:new Map(), used:new Set(), revealed:new Set(),
-    targets:questionOrder(cast)};
+function beginRound(log,number) {
+  releaseImages(log.map(l=>l.image));
+  const cast=lineup.slice(), keys=focusKeys;
+  const round=game={cast,keys,number,log,study:{},cache:new Map(),scored:{},targets:schedule(cast,keys)};
   remember();
-  const jobs = [];
+  const jobs=[];
   for (const p of cast) {
-    const pair = round.study[p] = studyPair(p);
-    for (const id of pair.studied) jobs.push(async () => {
-      const img = new Image();
-      img.src = imagePath(id);
+    const gallery=round.study[p]=galleryFor(p,keys);
+    const lead=gallery.slice(0,2);
+    for (const id of lead) jobs.push(async ()=>{
+      const img=new Image();
+      img.src=imagePath(id);
       await img.decode();
     });
   }
-  loadScreen(round, 'Preparing your lineup', jobs, () => {
-    for (const p of cast) save.rotations[p] = {...save.rotations[p], ...round.study[p]};
+  loadScreen(round,'Preparing your lineup',jobs,()=>{
+    for (const p of cast) save.rotations[p]={...historyFor(p),studied:round.study[p].slice(0,2)};
     persist();
     learn();
-  }, () => beginRound(log,number));
+  },()=>beginRound(log,number));
 }
 
 function nextLineup() {
-  replaceLineup([...game.cast,...game.log.map(l => l.right)]);
-  beginRound(game.log, game.number + (game.targets.length ? 0 : 1));
+  replaceLineup([...game.cast,...game.log.map(l=>l.right)]);
+  beginRound(game.log,game.number+(game.targets.length ? 0 : 1));
 }
 
-function studiedViews(p) {
-  return `<div class="views">${game.study[p].studied.map((id,j) => view(imagePath(id),'study view ' + (j+1))).join('')}</div>`;
+function studyPhoto(id,lazy=false) {
+  const label=nameOf(angle(id));
+  return `<button class="view" aria-label="Enlarge study photo, ${label}"><img ${lazy?'loading="lazy"':''} alt="${label} study view" src="${imagePath(id)}">${zoom}<span class="caption">${label}</span></button>`;
 }
-
+function galleries() {
+  return `<div class="galleries ${save.n===2?'pairs':''}">${game.cast.map(p=>{
+    const photos=game.study[p];
+    return `<section class="card">
+      <div class="who">${portrait(p)}<strong>${people[p].name}</strong></div>
+      <div class="rail" tabindex="0" aria-label="Study photos of ${people[p].name}">${photos.map((id,i)=>studyPhoto(id,i>=2)).join('')}</div>
+      <div class="galleryNav"><button aria-label="Previous photo">‹</button><small></small><button aria-label="Next photo">›</button></div>
+    </section>`;
+  }).join('')}</div>`;
+}
+function connectGalleries() {
+  app.querySelectorAll('.rail').forEach(rail=>{
+    const controls=rail.nextElementSibling, [prev,next]=controls.querySelectorAll('button');
+    const size=()=>rail.firstElementChild.getBoundingClientRect().width+5;
+    const update=()=>{
+      const start=Math.max(0,Math.round(rail.scrollLeft/size()));
+      const count=rail.children.length, shown=Math.min(count,save.n===2?1:2);
+      prev.disabled=start===0;
+      next.disabled=start+shown>=count;
+      controls.querySelector('small').textContent=`${start+1}${shown>1?'–'+Math.min(count,start+shown):''} of ${count}`;
+      controls.hidden=count<=shown;
+    };
+    rail.onscroll=update;
+    for (const b of [prev,next]) b.onclick=()=>rail.scrollBy({left:size()*(b===next?1:-1),behavior:motion()?'smooth':'instant'});
+    update();
+  });
+}
+function learningNote(keys) {
+  if (save.level===3) return 'Look for a feature that will carry across to a new viewpoint.';
+  if (save.level===2) return 'Check both labeled views. Either one can appear in the quiz.';
+  if (save.level===1) return 'The quiz shifts to a nearby angle. Compare proportions across poses.';
+  if (matched) return keys==='s' ? 'These poses are similar. Compare heel width and the curve of each arch.' : 'Compare the first two toes, then trace the slope toward the little toe.';
+  return angles[keys][1];
+}
 function learn() {
-  app.innerHTML = `<div class="bar"><button id="quit">Home</button>${shuffleButton}</div>
-    <h2>Lineup ${game.number} of ${lineupCount()} · Study the lineup</h2>
-    <p class="mute">Tap to enlarge. You’ll get ${game.targets.length} questions with one repeat from a different angle.</p>
-    ${game.cast.map((p,i) => `<section class="card">
-      <div class="who">${portrait(p)}<strong>${people[p].name}</strong><small>${i+1} / ${game.cast.length}</small></div>
-      ${studiedViews(p)}
-    </section>`).join('')}
-    <div class="foot"><div><button class="btn" id="ready">Ready to match ${arrow}</button></div></div>`;
-  document.getElementById('quit').onclick = home;
-  document.getElementById('shuffle').onclick = nextLineup;
-  document.getElementById('ready').onclick = ask;
+  app.innerHTML=`<div class="bar"><button id="quit">Home</button>${shuffleButton}</div>
+    <div class="resultMode">Lineup ${game.number} of ${lineupCount()} · ${levels[save.level][0]}</div>
+    <h2>${save.n===2?'Compare the pair':'Study the lineup'}</h2>
+    <div class="tip"><b>Quiz view · ${describe(game.keys)}</b><br>${learningNote(game.keys)}</div>
+    <p class="mute help">Swipe for more views or tap to enlarge. Quiz photos stay separate.</p>
+    ${galleries()}
+    <div class="foot"><div><button class="btn" id="ready">Ready for ${game.targets.length} questions ${arrow}</button></div></div>`;
+  connectGalleries();
+  document.getElementById('quit').onclick=home;
+  document.getElementById('shuffle').onclick=nextLineup;
+  document.getElementById('ready').onclick=ask;
   scrollTo(0,0);
 }
 
 function ask() {
-  const round = game;
-  const right = round.targets[0];
-  const order = shuffle(round.cast);
-  const images = {}, pending = {};
-  const shown = save.hard ? order : [right];
-  const jobs = shown.map(p => async () => {
-    const rotation = pending[p] = nextQuiz(p, round.used, round.revealed);
-    images[p] = await renderQuiz(rotation.tested, round);
+  const round=game;
+  const {p:right,k}=round.targets[0];
+  const order=shuffle(round.cast);
+  const images={},pending={};
+  const shown=save.hard?order:[right];
+  const jobs=shown.map(p=>async()=>{
+    const rotation=pending[p]=nextQuiz(p,k,round,right);
+    images[p]=await renderQuiz(rotation.tested,round);
   });
-  loadScreen(round, 'Loading question ' + (round.log.length + 1), jobs, () => {
-    for (const p of shown) {
-      Object.assign(save.rotations[p], pending[p]);
-      round.used.add(pending[p].tested);
-    }
+  loadScreen(round,'Loading question '+(round.log.length+1),jobs,()=>{
+    for (const p of shown) Object.assign(save.rotations[p],pending[p]);
     persist();
-    showQuestion(right, order, images);
-  }, ask);
+    round.peeked=false;
+    showQuestion(right,order,images);
+  },ask);
 }
+
+function peek(right,order,images) {
+  const y=scrollY;
+  game.peeked=true;
+  app.innerHTML=`<div class="resultMode">Assisted question · No points</div>
+    <h2>Check the lineup</h2>
+    <p class="tip">${learningNote(game.keys)}</p>${galleries()}
+    <div class="foot"><div><button id="back" class="btn">Back to question ${arrow}</button></div></div>`;
+  connectGalleries();
+  document.getElementById('back').onclick=()=>{
+    showQuestion(right,order,images);
+    scrollTo(0,y);
+  };
+  scrollTo(0,0);
+}
+
 
 function showQuestion(right, order, images) {
   const total = order.length;
@@ -1159,16 +1517,18 @@ function showQuestion(right, order, images) {
     ${view(images[right], 'quiz view')}
     <div class="q">Who is it?</div>
     <div class="opts size-${total}">${order.map(p => `<button class="opt">${portrait(p)}<span>${people[p].name}</span></button>`).join('')}</div>`;
-  app.innerHTML = `<div class="bar"><button id="quit">Quit</button><span>Question ${game.log.length + 1} of ${questionCount()}</span><strong>${save.hard ? 'Hard' : 'Classic'}</strong></div>
+  app.innerHTML = `<div class="bar"><button id="quit">Quit</button><span>Question ${game.log.length + 1} of ${questionCount()}</span><button id="peek">Check lineup</button></div>
     <div class="dots" aria-hidden="true">${Array.from({length:questionCount()}, (_, i) => `<i class="${i < game.log.length ? 'saved' : i === game.log.length ? 'n' : ''}"></i>`).join('')}</div>
     ${choices}`;
   document.getElementById('quit').onclick = home;
+  document.getElementById('peek').onclick=()=>peek(right,order,images);
   app.querySelectorAll('.opt').forEach((button,index) => button.onclick = () => {
     if (!app.contains(button)) return;
     const pick = order[index];
-    game.targets.shift();
-    game.revealed.add(save.rotations[right].tested);
-    game.log.push({right, pick, image:images[right]});
+    const {k}=game.targets.shift();
+    game.scored[right]=save.rotations[right].tested;
+    record(right,pick,k,game.peeked);
+    game.log.push({right,pick,k,keys:game.keys,peeked:game.peeked,image:images[right]});
     if (!game.targets.length) {
       game.cache.clear();
       releaseImages(game.log.map(l => l.image));
@@ -1178,30 +1538,64 @@ function showQuestion(right, order, images) {
   scrollTo(0,0);
 }
 
-function feedback(right, pick, order, image) {
-  const ok = pick === right;
-  const last = game.log.length === questionCount();
-  const more = game.targets.length > 0;
-  const letter = p => 'ABCDEF'[order.indexOf(p)];
-  const correction = save.hard
-    ? `Correct choice ${letter(right)}${ok ? '' : ' · You chose ' + letter(pick)}`
-    : ok ? 'You matched the new angle.' : 'You chose ' + people[pick].name + '.';
-  app.innerHTML = `<div class="bar"><button id="quit">Quit</button><span>Question ${game.log.length} of ${questionCount()}</span>
-      <strong>${game.log.filter(l => l.pick===l.right).length} correct</strong></div>
+function feedback(right,pick,order,image) {
+  const ok=pick===right;
+  const last=game.log.length===questionCount();
+  const more=game.targets.length>0;
+  const k=game.log.at(-1).k;
+  const letter=p=>'ABCDEF'[order.indexOf(p)];
+  const correction=save.hard ? `Correct choice ${letter(right)}${ok?'':' · You chose '+letter(pick)}`
+    : ok ? 'You matched the new photo.' : 'You chose '+people[pick].name+'.';
+  const reference=p=>game.study[p].find(id=>angle(id)===k) || game.study[p][0];
+  const examples=ok ? game.study[right].slice(0,2).sort((a,b)=>(angle(b)===k)-(angle(a)===k)) : [reference(right),reference(pick)];
+  app.innerHTML=`<div class="bar"><button id="quit">Quit</button><span>Question ${game.log.length} of ${questionCount()}</span>
+    <strong>${game.log.filter(l=>l.pick===l.right).length} correct</strong></div>
     <section class="feedback">
       <h2 tabindex="-1" id="verdict" class="${ok?'hit':'miss'}">${ok?'Correct!':'Not quite'}</h2>
-      <p class="mute">${correction}</p>
+      <p class="mute">${correction}${game.peeked?' · Assisted':''}</p>
       <div class="card">
-        <div class="who">${portrait(right)}<strong>${people[right].name}</strong></div>
-        <h3>Quiz angle</h3>${view(image,'correct quiz view')}
-        <h3>Your study photos</h3>${studiedViews(right)}
+        <div class="who">${portrait(right)}<strong>${people[right].name}</strong><small>${nameOf(k)}</small></div>
+        ${view(image,'correct quiz view')}
+        <h3>${ok?'Your study photos':'Compare the study photos'}</h3>
+        <div class="views">${examples.map((id,i)=>`<div>${studyPhoto(id)}${ok?'':`<b class="${i?'miss':'hit'}">${people[i?pick:right].name}</b>`}</div>`).join('')}</div>
       </div>
+      <p class="tip">${angles[k][1]}</p>
     </section>
-    <div class="foot"><div><button class="btn" id="next">${last ? 'See results' : more ? 'Next question' : 'Study next lineup'} ${arrow}</button></div></div>`;
-  document.getElementById('quit').onclick = home;
-  document.getElementById('next').onclick = last ? end : more ? ask : nextLineup;
+    <div class="foot"><div><button class="btn" id="next">${last?'See results':more?'Next question':'Study next lineup'} ${arrow}</button></div></div>`;
+  document.getElementById('quit').onclick=home;
+  document.getElementById('next').onclick=last?end:more?ask:nextLineup;
   document.getElementById('verdict').focus({preventScroll:true});
   scrollTo(0,0);
+}
+
+function coaching(hits) {
+  const assisted=game.log.filter(l=>l.peeked).length;
+  const independent=game.log.filter(l=>l.right===l.pick && !l.peeked).length;
+  const mastered=independent/game.log.length>=.8;
+  const missed=game.log.find(l=>l.right!==l.pick);
+  const canAdvance=mastered && (save.n<6 || save.level<3);
+  const stats=[...new Set(game.log.map(l=>l.k))].map(k=>{
+    const group=game.log.filter(l=>l.k===k);
+    return `<div class="metric"><b>${nameOf(k)}</b><span>${group.filter(l=>l.right===l.pick).length} / ${group.length}</span></div>`;
+  }).join('');
+  return `<section class="summary"><h2>${mastered?'Ready for more':'Keep practicing'}</h2>
+    <p class="mute">${independent} correct without help · ${assisted} assisted</p>
+    ${stats}
+    ${canAdvance?`<button id="advance" class="action">${save.n<6?'Try '+(save.n+1)+' people':'Try '+levels[save.level+1][0]} ${arrow}</button>`:''}
+    ${missed?`<button id="drill" class="action">Practice a missed pair ${arrow}</button>`:''}
+  </section>`;
+}
+function connectResults() {
+  const advance=document.getElementById('advance');
+  if (advance) advance.onclick=()=>{
+    if (save.n<6) save.n++; else {save.level++;save.focus='';}
+    home();
+  };
+  const drill=document.getElementById('drill');
+  if (drill) drill.onclick=()=>{
+    const m=game.log.find(l=>l.right!==l.pick);
+    practicePair({a:m.right,b:m.pick,level:save.level,keys:m.keys,weight:1});
+  };
 }
 
 function celebrate() {
@@ -1224,26 +1618,28 @@ function celebrate() {
 
 function end() {
   let score = 0, hits = 0, streak = 0;
-  const review = game.log.map(({right,pick,image},i) => {
+  const review = game.log.map(({right,pick,image,k,peeked},i) => {
     const ok = right === pick;
-    streak = ok ? streak+1 : 0;
-    const points = ok ? 100 + (streak-1)*20 : 0;
+    streak = ok && !peeked ? streak+1 : 0;
+    const points = peeked ? 0 : ok ? 100 + (streak-1)*20 : 0;
     score += points;
     if (ok) hits++;
     return `<li>${view(image,'answer ' + (i+1))}
-      <div><small>Question ${i+1}</small><em>${people[right].name}</em>
+      <div><small>Question ${i+1} · ${nameOf(k)}${peeked?' · Assisted':''}</small><em>${people[right].name}</em>
         ${ok ? '' : `<small>${save.hard ? 'You picked the feet of' : 'You picked'} ${people[pick].name}</small>`}
       </div>
       <span class="pt" style="color:var(--${ok ? 'good' : 'bad'})">${ok ? '+' + points : 'Miss'}</span></li>`;
   }).join('');
   const best = score > (save.best[bestKey()] || 0);
   if (best) { save.best[bestKey()] = score; persist(); }
-  app.innerHTML = `<p class="resultMode">${save.hard ? "Hard" : "Classic"} · ${save.n} people per lineup</p>
+  app.innerHTML = `<p class="resultMode">${levels[save.level][0]} · ${save.hard ? "Reverse" : "Classic"} · ${save.n} people per lineup</p>
     <div class="big">${hits}/${questionCount()}</div>
     <h2>${score} points${best ? ', a new best' : ''}</h2><p class="mute">Best score: ${save.best[bestKey()] || 0}</p>
+    ${coaching(hits)}
     <button class="btn" id="again">${mix} Shuffle &amp; play again</button>
     <ul class="list">${review}</ul>
     <button class="btn" id="home" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Home</button>`;
+  connectResults();
   if (best || hits === questionCount()) celebrate();
   document.getElementById('again').onclick = () => { replaceLineup(game.log.map(l => l.right)); start(); };
   document.getElementById('home').onclick = home;
